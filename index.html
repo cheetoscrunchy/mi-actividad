@@ -28,6 +28,11 @@
         <button id="day-today" class="link-btn" hidden>Volver a hoy</button>
       </div>
 
+      <button id="btn-cam" class="cam-btn" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+        Contar con cámara
+      </button>
+
       <div id="cards" class="cards"></div>
 
       <h2 class="section-title">Excesos</h2>
@@ -168,6 +173,38 @@
     <button id="toast-action" class="link-btn" hidden></button>
   </div>
 
+  <!-- Contar con cámara -->
+  <div id="cam" class="cam" hidden>
+    <div class="cam-stage">
+      <video id="cam-video" playsinline muted></video>
+      <canvas id="cam-canvas"></canvas>
+    </div>
+    <div class="cam-top">
+      <button id="cam-close" class="cam-icon" type="button" aria-label="Cerrar">✕</button>
+      <div id="cam-mode" class="cam-mode" role="group" aria-label="Ejercicio"></div>
+      <button id="cam-sound" class="cam-icon" type="button" aria-label="Silenciar voz">🔊</button>
+      <button id="cam-flip" class="cam-icon" type="button" aria-label="Cambiar de cámara">🔄</button>
+    </div>
+    <p id="cam-status" class="cam-status" role="status"></p>
+    <div class="cam-bottom">
+      <div id="cam-counts" class="cam-counts"></div>
+      <button id="cam-done" class="btn primary cam-done" type="button">Terminar</button>
+    </div>
+    <div id="cam-summary" class="cam-summary" hidden>
+      <div class="cam-sum-box">
+        <h2>Resumen de la sesión</h2>
+        <p class="cam-sum-hint">Corrige el número si se ha equivocado.</p>
+        <div id="cam-sum-rows"></div>
+        <button id="cam-resume" class="btn cam-sum-resume" type="button">Seguir contando</button>
+        <div class="dlg-actions">
+          <button id="cam-discard" class="btn ghost" type="button">Descartar</button>
+          <button id="cam-save" class="btn primary" type="button">Guardar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script src="app.js"></script>
+  <script src="cam.js"></script>
 </body>
 </html>
