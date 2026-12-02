@@ -10,7 +10,7 @@
 
 const MP_VER = '0.10.14';
 const MP_BASE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VER}`;
-const MP_MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+const MP_MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task';
 
 const CAM_EX = [
   { id: 'sentadillas', name: 'Sentadillas', emoji: '🦵' },
@@ -31,7 +31,7 @@ const SIDES = {
 
 /* ---------- Contador (lógica pura, sin cámara) ---------- */
 function makeCounter() {
-  return { mode: null, phase: {}, counts: Object.fromEntries(CAM_EX.map(e => [e.id, 0])), lastRep: 0, ema: {}, top: null };
+  return { mode: null, phase: {}, counts: Object.fromEntries(CAM_EX.map(e => [e.id, 0])), lastRep: 0, ema: {}, top: null, cand: null, candN: 0 };
 }
 
 function smooth(c, key, v) {
@@ -63,35 +63,49 @@ function analyzePose(c, lm, o) {
   const ids = score(SIDES.l) >= score(SIDES.r) ? SIDES.l : SIDES.r;
   const p = {};
   for (const k in ids) { const q = lm[ids[k]]; p[k] = { x: q.x * o.w, y: q.y * o.h }; }
-  const ok = (...ks) => ks.every(k => vis(lm[ids[k]]) >= 0.5 && inFrame(lm[ids[k]]));
+  const ok = (min, ...ks) => ks.every(k => vis(lm[ids[k]]) >= min && inFrame(lm[ids[k]]));
   const along = (a, b) => (a.x - b.x) * o.up[0] + (a.y - b.y) * o.up[1]; // cuánto está a por encima de b
 
-  if (!ok('s', 'h')) return { status: 'nobody', mode: c.mode };
+  if (!ok(0.4, 's', 'h')) return { status: 'nobody', mode: c.mode };
 
-  // Inclinación del tronco: 1 = vertical (de pie), 0 = horizontal (tumbado)
+  // ¿De pie o tumbado?
+  // - inclinación del tronco respecto a la vertical real (1 = de pie, 0 = horizontal)
+  // - visto de frente tumbado, el tronco se ve muy corto comparado con los hombros
   const tl = dist(p.s, p.h);
   const cos = Math.abs(along(p.s, p.h)) / tl;
+  const shW = Math.hypot((lm[11].x - lm[12].x) * o.w, (lm[11].y - lm[12].y) * o.h);
+  const cand = (cos > 0.8 && tl > 0.9 * shW) ? 'sentadillas'
+    : (cos < 0.55 || tl < 0.7 * shW) ? 'flexiones' : null;
   let mode = o.forced || null;
-  if (!mode) mode = cos > 0.8 ? 'sentadillas' : cos < 0.55 ? 'flexiones' : c.mode;
-  if (mode !== c.mode) { c.mode = mode; c.phase = {}; c.ema = {}; c.top = null; }
+  if (mode) {
+    if (mode !== c.mode) { c.mode = mode; c.phase = {}; c.ema = {}; c.top = null; }
+  } else {
+    // cambiar de ejercicio solo si la nueva postura se mantiene un momento
+    if (cand && cand !== c.mode) {
+      c.candN = c.cand === cand ? c.candN + 1 : 1;
+      c.cand = cand;
+      if (c.candN >= (c.mode ? 8 : 3)) { c.mode = cand; c.phase = {}; c.ema = {}; c.top = null; c.candN = 0; }
+    } else c.candN = 0;
+    mode = c.mode;
+  }
   if (!mode) return { status: 'pose', mode };
 
   if (mode === 'sentadillas') {
-    if (!ok('h', 'k', 'a')) return { status: 'legs', mode };
+    if (!ok(0.5, 'h', 'k', 'a')) return { status: 'legs', mode };
     const knee = smooth(c, 'knee', angleAt(p.h, p.k, p.a));
     const hk = smooth(c, 'hk', along(p.h, p.k) / dist(p.k, p.a)); // altura cadera-rodilla / espinilla
     const down = knee < 110 || hk < 0.45;
     const up = knee > 150 && hk > 0.7;
-    return { status: 'ok', mode, rep: step(c, mode, down, up, o.t), used: [ids.s, ids.h, ids.k, ids.a] };
+    return { status: 'ok', mode, rep: step(c, mode, down, up, o.t), used: [ids.s, ids.h, ids.k, ids.a], info: `rodilla ${Math.round(knee)}°` };
   }
-  // flexiones
-  if (!ok('s', 'e', 'w')) return { status: 'arms', mode };
+  // flexiones (las manos apoyadas se detectan con menos confianza: umbral más bajo)
+  if (!ok(0.3, 's', 'e', 'w')) return { status: 'arms', mode };
   const elbow = smooth(c, 'elbow', angleAt(p.s, p.e, p.w));
   const v = smooth(c, 'sv', along(p.s, p.w)); // altura del hombro sobre la mano
-  const up = elbow > 145;
-  if (up) c.top = v;
-  const down = elbow < 100 || (c.top != null && c.top > 0 && v < 0.55 * c.top);
-  return { status: 'ok', mode, rep: step(c, mode, down && !up, up, o.t), used: [ids.s, ids.e, ids.w, ids.h] };
+  const up = elbow > 140;
+  if (up) c.top = c.top == null ? v : Math.max(v, c.top * 0.97);
+  const down = elbow < 110 || (c.top != null && c.top > 0 && v < 0.7 * c.top);
+  return { status: 'ok', mode, rep: step(c, mode, down && !up, up, o.t), used: [ids.s, ids.e, ids.w, ids.h], info: `codo ${Math.round(elbow)}°` };
 }
 
 /* ---------- Interfaz ---------- */
@@ -232,7 +246,7 @@ function loop() {
       drawPose(lm, r.used);
       if (r.status === 'ok') {
         const ex = CAM_EX.find(e => e.id === r.mode);
-        setStatus(`${cam.forced ? 'Contando' : 'Detectado'}: ${ex.emoji} ${ex.name}`);
+        setStatus(`${cam.forced ? 'Contando' : 'Detectado'}: ${ex.emoji} ${ex.name} · ${r.info}`);
       } else setStatus(STATUS[r.status]);
       if (r.rep) {
         announce(cam.counter.counts[r.mode]);
@@ -262,7 +276,7 @@ async function startCamera() {
   video.srcObject = cam.stream;
   camEl.classList.toggle('mirror', cam.facing === 'user');
   try { await video.play(); } catch (e) { /* se reintenta al tocar */ }
-  if (!landmarker) setStatus('Cargando el detector… (la primera vez necesita internet, unos 6 MB)');
+  if (!landmarker) setStatus('Cargando el detector… (la primera vez necesita internet, unos 9 MB)');
   try {
     await loadLandmarker();
   } catch (e) {
