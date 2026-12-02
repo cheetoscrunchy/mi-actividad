@@ -30,6 +30,9 @@
 
       <div id="cards" class="cards"></div>
 
+      <h2 class="section-title">Excesos</h2>
+      <div id="vices" class="cards"></div>
+
       <h2 class="section-title">Registros del día</h2>
       <ul id="day-list" class="entry-list"></ul>
       <p id="day-empty" class="empty">Todavía no hay nada registrado. Toca una actividad para añadir.</p>
@@ -55,6 +58,49 @@
         <h2 class="panel-title">Total del mes</h2>
         <p id="m-days" class="muted"></p>
         <ul id="m-totals" class="totals"></ul>
+      </div>
+
+      <div class="panel">
+        <h2 class="panel-title">Excesos del mes</h2>
+        <p id="m-vice-days" class="muted"></p>
+        <ul id="m-vices" class="totals"></ul>
+      </div>
+    </section>
+
+    <!-- ===== PESO ===== -->
+    <section id="view-peso" class="view" hidden>
+      <h1 class="page-title">Peso</h1>
+      <div class="panel">
+        <p class="muted">Último pesaje</p>
+        <p id="w-current" class="w-big">—</p>
+        <p id="w-current-sub" class="muted"></p>
+        <form id="w-form" class="w-form" novalidate>
+          <input id="w-input" type="text" inputmode="decimal" autocomplete="off" placeholder="Peso (kg)" aria-label="Peso en kg">
+          <input id="w-date" type="date" aria-label="Fecha del pesaje">
+          <button class="btn primary w-save" type="submit">Guardar peso</button>
+        </form>
+        <p id="w-error" class="error" hidden></p>
+      </div>
+
+      <div class="panel">
+        <div class="w-head">
+          <h2 class="panel-title">Evolución</h2>
+          <div id="w-ranges" class="w-ranges" role="group" aria-label="Periodo">
+            <button type="button" data-r="30">1M</button>
+            <button type="button" data-r="90">3M</button>
+            <button type="button" data-r="180">6M</button>
+            <button type="button" data-r="365">1A</button>
+            <button type="button" data-r="0">Todo</button>
+          </div>
+        </div>
+        <p id="w-change" class="muted"></p>
+        <div id="w-chart" class="w-chart"></div>
+      </div>
+
+      <div class="panel">
+        <h2 class="panel-title">Historial</h2>
+        <ul id="w-list" class="w-list"></ul>
+        <p id="w-empty" class="muted">Aquí aparecerán tus pesajes.</p>
       </div>
     </section>
 
@@ -88,6 +134,10 @@
     <button class="tab" data-view="cal">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
       <span>Calendario</span>
+    </button>
+    <button class="tab" data-view="peso">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 9a5 5 0 0 1 8 0M12 9l1.5-2"/></svg>
+      <span>Peso</span>
     </button>
     <button class="tab" data-view="ajustes">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>

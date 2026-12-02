@@ -1,7 +1,7 @@
 // Service worker: permite usar la app sin conexión.
 // Estrategia: con internet descarga siempre la versión más reciente
 // (y la guarda); sin internet usa la copia guardada.
-const CACHE = 'mi-actividad-v14';
+const CACHE = 'mi-actividad-v16';
 const FILES = [
   './',
   './index.html',
