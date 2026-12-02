@@ -66,16 +66,25 @@ function analyzePose(c, lm, o) {
   const ok = (min, ...ks) => ks.every(k => vis(lm[ids[k]]) >= min && inFrame(lm[ids[k]]));
   const along = (a, b) => (a.x - b.x) * o.up[0] + (a.y - b.y) * o.up[1]; // cuánto está a por encima de b
 
-  if (!ok(0.4, 's', 'h')) return { status: 'nobody', mode: c.mode };
+  const hasTorso = ok(0.4, 's', 'h');
+  const hasArms = ok(0.3, 's', 'e', 'w');
+  // De frente tumbado, las caderas pueden quedar tapadas: basta con ver los brazos
+  if (!hasTorso && !hasArms) return { status: 'nobody', mode: c.mode };
 
   // ¿De pie o tumbado?
-  // - inclinación del tronco respecto a la vertical real (1 = de pie, 0 = horizontal)
-  // - visto de frente tumbado, el tronco se ve muy corto comparado con los hombros
-  const tl = dist(p.s, p.h);
-  const cos = Math.abs(along(p.s, p.h)) / tl;
+  // - inclinación del tronco respecto a la vertical real (1 = hombros encima de la cadera)
+  // - visto de frente tumbado, el tronco se ve muy corto comparado con los hombros,
+  //   o la cadera aparece incluso por encima de la cabeza
   const shW = Math.hypot((lm[11].x - lm[12].x) * o.w, (lm[11].y - lm[12].y) * o.h);
-  const cand = (cos > 0.8 && tl > 0.9 * shW) ? 'sentadillas'
-    : (cos < 0.55 || tl < 0.7 * shW) ? 'flexiones' : null;
+  let cand = null;
+  if (hasTorso) {
+    const tl = dist(p.s, p.h);
+    const sc = along(p.s, p.h) / tl;
+    cand = (sc > 0.8 && tl > 0.9 * shW) ? 'sentadillas'
+      : (sc < 0.55 || tl < 0.7 * shW) ? 'flexiones' : null;
+  } else if (along(p.s, p.w) > 0) {
+    cand = 'flexiones'; // sin cadera visible pero con las manos por debajo de los hombros
+  }
   let mode = o.forced || null;
   if (mode) {
     if (mode !== c.mode) { c.mode = mode; c.phase = {}; c.ema = {}; c.top = null; }
@@ -91,7 +100,7 @@ function analyzePose(c, lm, o) {
   if (!mode) return { status: 'pose', mode };
 
   if (mode === 'sentadillas') {
-    if (!ok(0.5, 'h', 'k', 'a')) return { status: 'legs', mode };
+    if (!hasTorso || !ok(0.5, 'h', 'k', 'a')) return { status: 'legs', mode };
     const knee = smooth(c, 'knee', angleAt(p.h, p.k, p.a));
     const hk = smooth(c, 'hk', along(p.h, p.k) / dist(p.k, p.a)); // altura cadera-rodilla / espinilla
     const down = knee < 110 || hk < 0.45;
@@ -99,13 +108,20 @@ function analyzePose(c, lm, o) {
     return { status: 'ok', mode, rep: step(c, mode, down, up, o.t), used: [ids.s, ids.h, ids.k, ids.a], info: `rodilla ${Math.round(knee)}°` };
   }
   // flexiones (las manos apoyadas se detectan con menos confianza: umbral más bajo)
-  if (!ok(0.3, 's', 'e', 'w')) return { status: 'arms', mode };
+  if (!hasArms) return { status: 'arms', mode };
   const elbow = smooth(c, 'elbow', angleAt(p.s, p.e, p.w));
-  const v = smooth(c, 'sv', along(p.s, p.w)); // altura del hombro sobre la mano
-  const up = elbow > 140;
-  if (up) c.top = c.top == null ? v : Math.max(v, c.top * 0.97);
-  const down = elbow < 110 || (c.top != null && c.top > 0 && v < 0.7 * c.top);
-  return { status: 'ok', mode, rep: step(c, mode, down && !up, up, o.t), used: [ids.s, ids.e, ids.w, ids.h], info: `codo ${Math.round(elbow)}°` };
+  // Altura de los hombros sobre las manos (media de los dos brazos si se ven ambos: más estable de frente)
+  const both = [11, 12, 15, 16].every(i => vis(lm[i]) >= 0.3 && inFrame(lm[i]));
+  const mid = (i, j) => ({ x: (lm[i].x + lm[j].x) / 2 * o.w, y: (lm[i].y + lm[j].y) / 2 * o.h });
+  const v = smooth(c, 'sv', both ? along(mid(11, 12), mid(15, 16)) : along(p.s, p.w));
+  // Referencia "arriba": la mayor altura reciente (se olvida despacio)
+  c.top = c.top == null ? v : Math.max(v, c.top * 0.998);
+  const r = c.top > 0 ? v / c.top : 1;
+  // De frente con los codos pegados el brazo parece recto aunque bajes,
+  // así que vale tanto el ángulo del codo como lo que bajan los hombros.
+  const down = elbow < 110 || r < 0.7;
+  const up = (elbow > 140 && r > 0.85) || r > 0.92;
+  return { status: 'ok', mode, rep: step(c, mode, down && !up, up, o.t), used: [ids.s, ids.e, ids.w], info: `codo ${Math.round(elbow)}° · bajada ${Math.round((1 - r) * 100)}%` };
 }
 
 /* ---------- Interfaz ---------- */

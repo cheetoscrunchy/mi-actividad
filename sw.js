@@ -1,7 +1,7 @@
 // Service worker: permite usar la app sin conexión.
 // Estrategia: con internet descarga siempre la versión más reciente
 // (y la guarda); sin internet usa la copia guardada.
-const CACHE = 'mi-actividad-v20';
+const CACHE = 'mi-actividad-v21';
 // Detector de postura (cámara): se descarga la primera vez y se guarda aparte
 const CACHE_EXT = 'mi-actividad-ext-1';
 const EXT_HOSTS = ['cdn.jsdelivr.net', 'storage.googleapis.com'];
