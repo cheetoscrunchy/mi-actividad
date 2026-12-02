@@ -167,6 +167,18 @@ h1, h2 { margin: 0; }
 .card.vice .card-top { margin-bottom: 0; }
 .card.vice .card-emoji { font-size: 1.3rem; }
 .card.vice .card-plus { width: 32px; height: 32px; font-size: 1.15rem; }
+/* Excesos con imagen: tarjetas grandes */
+.card.vice:is([data-act="cervezas"], [data-act="cheatmeal"]) {
+  min-height: 170px;
+  padding: 12px 14px;
+}
+.card.vice:is([data-act="cervezas"], [data-act="cheatmeal"]) .card-top { margin-bottom: auto; }
+.card.vice[data-act="cervezas"] {
+  background: var(--shade), url("img/cervezas.png") center 22% / cover no-repeat, #333;
+}
+.card.vice[data-act="cheatmeal"] {
+  background: var(--shade), url("img/cheatmeal.png") center 10% / cover no-repeat, #333;
+}
 
 .card .card-top { margin-bottom: auto; }
 .card :is(.card-name, .card-total small) { color: rgba(255, 255, 255, .85); }
